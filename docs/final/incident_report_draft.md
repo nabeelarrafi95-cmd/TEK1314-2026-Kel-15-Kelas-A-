@@ -19,6 +19,8 @@
 
 > **Status: DRAFT — belum final.**  
 > Dokumen ini disusun dari artefak Minggu 1–13. Bagian yang belum memiliki bukti eksplisit ditandai `[PERLU BUKTI]` dan tidak boleh dianggap sebagai hasil akhir. Isi bagian tersebut setelah eksekusi dan verifikasi ulang.
+>
+> **Versi Word:** [`incident_report_draft.docx`](incident_report_draft.docx) — memuat tabel, gambar bukti yang tersedia, dan template bukti yang belum tersedia.
 
 ## Peta Kelengkapan Draft
 
@@ -31,22 +33,22 @@
 | 5. Containment, Eradication & Recovery | Sebagian | Kontrol mitigasi sudah ada; verifikasi SQLi/DoS belum |
 | 6. Verification | Sebagian | Verifikasi recon dan brute force tersedia; SQLi/DoS belum |
 | 7. Post-Incident Activity / Lessons Learned | Draft | Berdasarkan temuan dan gap yang terdokumentasi |
-| 8. Lampiran | Siap | Tautan ke artefak GitHub |
+| 8. Lampiran | Siap | Tautan artefak dan lampiran bukti pada versi Word |
 
 ---
 
 ## 1. Ringkasan Eksekutif
 
-Laporan ini merangkum simulasi insiden keamanan pada replika backend sistem **MUSH (Monitoring Fermentasi Berbasis IoT)** yang dijalankan Kelompok 15. Target Node adalah server **Debian 13** `192.168.15.2` yang menyediakan SSH (22), web dashboard Nginx/React (80/443), PostgreSQL (5432), dan MQTT (1883). Monitoring dilakukan menggunakan **Security Onion** `192.168.15.3`, sedangkan Red Team beroperasi dari **Kali Linux** `10.10.15.254` melalui gateway **MikroTik CHR**.
+Laporan ini merangkum simulasi insiden keamanan pada replika backend sistem **MUSH (Monitoring Fermentasi Berbasis IoT)** yang dijalankan Kelompok 15. Target Node adalah server **Debian 13** `192.168.15.2` yang menyediakan SSH (22), DNS lokal (53), web dashboard Nginx/React (80/443), dan PostgreSQL (5432). Monitoring dilakukan menggunakan **Security Onion** `192.168.15.3`, sedangkan Red Team beroperasi dari **Kali Linux** `10.10.15.254` melalui gateway **MikroTik CHR**.
 
 Rangkaian simulasi mengacu pada tiga skenario di `attack_plan.md`: (1) **reconnaissance** dengan Nmap, (2) **serangan Web/API** dengan SQL injection, dan (3) **uji ketersediaan** dengan SYN flood. Pada draft ini, bukti yang sudah tersedia mencakup hasil reconnaissance, uji **credential brute force** pada endpoint login, dan bukti hardening before/after. Hasil SQL injection dan DoS masih berstatus terencana dan ditandai `[PERLU BUKTI]`.
 
 Temuan utama:
 
-- Baseline Nmap menemukan port **22, 53, 80, dan 443** terbuka pada Target Node; port **5432 dan 1883** tidak terlihat dari zona attacker.
+- Baseline Nmap menemukan port **22, 53, 80, dan 443** terbuka pada Target Node; port **5432** tidak terlihat dari zona attacker.
 - Halaman login menampilkan kredensial default **`operator` / `operator123`**; uji brute force berhasil memperoleh **HTTP 200** sebelum fail2ban diaktifkan.
 - Setelah fail2ban dan rate limiting diterapkan, seluruh percobaan login berulang ditolak dengan **HTTP 401**.
-- Gateway MikroTik CHR mengekspos **FTP (21), Telnet (23), Winbox (8291), dan SCCP (2000)**; port **53 dnsmasq** pada target juga tidak termasuk daftar layanan yang diizinkan.
+- Gateway MikroTik CHR mengekspos **FTP (21), Telnet (23), Winbox (8291), dan SCCP (2000)**; port **53 dnsmasq** pada target terbuka pada baseline meskipun tidak memiliki aturan allow eksplisit di UFW.
 - Hardening baseline **13/13 kontrol** telah selesai; verifikasi ulang dengan Nmap setelah UFW masih perlu didokumentasikan.
 
 **Kesimpulan:** kontrol akses dan autentikasi sudah berfungsi untuk menutup sebagian besar permukaan serangan. Namun, kebocoran kredensial pada halaman login dan layanan manajemen gateway masih menjadi risiko utama yang harus ditutup sebelum replika dianggap aman.
@@ -64,14 +66,15 @@ Temuan utama:
 | **Web Server** | Nginx | Port `80` / `443` | Web server, reverse proxy, API |
 | **Dashboard** | React.JS | Disajikan via Nginx | Antarmuka pengguna (frontend) |
 | **Database** | PostgreSQL | Port `5432` | Penyimpanan data telemetry & autentikasi |
-| **Protokol IoT** | MQTT | Port `1883` | Penerimaan data sensor dari gateway |
+| **DNS** | dnsmasq | Port `53` | Resolusi nama lokal `mush.home.arpa` |
+| **HTTPS/TLS** | Nginx + TLS | Port `443` | Enkripsi transport dashboard dan API |
 | **Monitoring** | Security Onion | `192.168.15.3` | IDS/NSM dan syslog collector |
 
 ### 2.2 Arsitektur & IP Plan
 
 | Host | IP Address | OS | Peran |
 | ----- | ----- | ----- | ----- |
-| **Target-Server** | `192.168.15.2` | Debian 13 | Server web, database, MQTT |
+| **Target-Server** | `192.168.15.2` | Debian 13 | Server web, database, DNS |
 | **Monitoring Node** | `192.168.15.3` | Security Onion | NIDS/NSM dan syslog collector |
 | **Attacker-PC** | `10.10.15.254` | Kali Linux | Node penyerang |
 | **Router Gateway** | `192.168.15.1` / `10.10.15.1` | MikroTik CHR | Routing antar-zona |
@@ -87,11 +90,12 @@ Berdasarkan deklarasi tech stack dan hasil reconnaissance:
 | Port | Layanan | Eksposur | Catatan |
 | ----- | ----- | ----- | ----- |
 | `22/tcp` | SSH | Terbatas | Hanya dari subnet manajemen `192.168.56.0/24` dan subnet target `192.168.15.0/29` |
-| `53/tcp` | dnsmasq | Tidak direncanakan | Ditemukan pada baseline Nmap; perlu ditutup jika tidak dipakai |
+| `53/tcp` | DNS dnsmasq | Lokal/internal | Resolusi nama `mush.home.arpa`; ditemukan terbuka pada baseline, perlu dibatasi ke localhost/subnet internal |
 | `80/tcp` | HTTP Nginx | Publik | Diarahkan ke HTTPS |
 | `443/tcp` | HTTPS Nginx | Publik | TLS untuk `mush.home.arpa` |
-| `1883/tcp` | MQTT | Terbatas | Hanya dari subnet target `192.168.15.0/29` |
 | `5432/tcp` | PostgreSQL | Terbatas | Hanya dari subnet target `192.168.15.0/29` |
+
+> **Catatan perubahan arsitektur:** MQTT (port `1883`) tidak lagi digunakan. Aturan UFW `1883/tcp` pada screenshot baseline masih ada dan perlu dihapus agar tidak menyisakan attack surface yang tidak terpakai.
 
 Gateway MikroTik CHR juga memiliki layanan manajemen yang terlihat dari hasil scan: FTP (21), Telnet (23), Winbox (8291), dan SCCP (2000). Layanan tersebut tidak termasuk dalam daftar port yang diizinkan pada Target Node dan menjadi temuan terpisah pada Bagian 4.1.
 
@@ -114,7 +118,7 @@ Kontrol kunci yang relevan untuk laporan insiden:
 
 - **A.1–A.4:** root login SSH dinonaktifkan, autentikasi berbasis key diaktifkan, password authentication dimatikan, dan `MaxAuthTries` dibatasi menjadi 3.
 - **A.5:** fail2ban aktif untuk SSH dan login web; percobaan gagal berulang diblokir.
-- **B.1–B.2:** UFW aktif dengan kebijakan default deny incoming; hanya port 80/443 yang terbuka publik, sedangkan 22, 1883, dan 5432 dibatasi ke subnet tertentu.
+- **B.1–B.2:** UFW aktif dengan kebijakan default deny incoming; hanya port 80/443 yang terbuka publik, sedangkan 22 dan 5432 dibatasi ke subnet tertentu. DNS 53 tidak memiliki aturan allow eksplisit sehingga tertutup oleh default deny; aturan `1883/tcp` (MQTT) masih ada di screenshot baseline dan perlu dihapus karena layanan tidak lagi digunakan.
 - **B.3:** paket Debian 13 diperbarui dan di-upgrade.
 - **B.4:** syslog-ng mengirimkan log audit Target Node ke Security Onion.
 - **C.1:** permission file `.env` dibatasi menjadi `640`.
@@ -162,7 +166,6 @@ nmap 192.168.15.0/29
 | `80/tcp` | Open | nginx 1.31.10 |
 | `443/tcp` | Open | nginx 1.31.10 (SSL/HTTP) |
 | `5432/tcp` | Tidak terlihat | PostgreSQL — konsisten dengan pembatasan UFW |
-| `1883/tcp` | Tidak terlihat | MQTT — konsisten dengan pembatasan UFW |
 
 Hasil pemindaian gateway dan monitoring node:
 
@@ -186,8 +189,10 @@ Hasil pemindaian gateway dan monitoring node:
 
 1. Port **53/tcp (dnsmasq)** terbuka dan tidak termasuk daftar layanan yang direncanakan. Jika DNS lokal tidak diperlukan, layanan ini harus dinonaktifkan atau dibatasi.
 2. Gateway MikroTik CHR mengekspos **FTP, Telnet, Winbox, dan SCCP**. Layanan manajemen seharusnya hanya dapat diakses dari subnet manajemen, bukan dari zona attacker.
-3. Port **5432 dan 1883** tidak terlihat dari zona attacker, konsisten dengan aturan UFW B.2. Ini menunjukkan kontrol pembatasan port sudah bekerja untuk dua layanan tersebut.
-4. Port **22** masih terlihat pada baseline scan. Setelah UFW diaktifkan, uji SSH dari `10.10.15.254` menghasilkan **connection timed out** (lihat [`after ufw enable.png`](../blueteam/evidence/after%20ufw%20enable.png)), sehingga perlu scan ulang untuk memastikan port 22 benar-benar tertutup dari zona attacker.
+3. Port **5432** tidak terlihat dari zona attacker, konsisten dengan aturan UFW B.2. Ini menunjukkan kontrol pembatasan port sudah bekerja untuk layanan database.
+4. Port **53 (DNS)** terbuka pada baseline scan. UFW tidak memiliki aturan allow eksplisit untuk 53, sehingga default deny seharusnya menutup port ini dari zona attacker setelah UFW aktif. Perlu scan ulang untuk verifikasi; jika DNS lokal dibutuhkan, batasi ke localhost/subnet internal.
+5. Port **22** masih terlihat pada baseline scan. Setelah UFW diaktifkan, uji SSH dari `10.10.15.254` menghasilkan **connection timed out** (lihat [`after ufw enable.png`](../blueteam/evidence/after%20ufw%20enable.png)), sehingga perlu scan ulang untuk memastikan port 22 benar-benar tertutup dari zona attacker.
+6. Aturan UFW **1883/tcp (MQTT)** masih tercatat pada screenshot baseline. Layanan MQTT tidak lagi digunakan, sehingga aturan tersebut perlu dihapus agar tidak menyisakan port yang tidak diperlukan.
 
 ---
 
@@ -294,8 +299,8 @@ Bagian ini merujuk pada **Tahap 4 Purple Team Loop (Respons/Mitigasi)**. Setiap 
 
 | Fase | Tindakan | Status | Bukti |
 | ----- | ----- | ----- | ----- |
-| **Containment** | Aktifkan UFW default deny; batasi port 22, 1883, dan 5432 ke subnet yang berwenang | Selesai | [`after membatasi open port.png`](../blueteam/evidence/after%20membatasi%20open%20port.png) |
-| **Eradication** | Nonaktifkan dnsmasq/port 53 jika tidak diperlukan; batasi layanan manajemen MikroTik (FTP, Telnet, Winbox, SCCP) ke subnet manajemen | Sebagian | `[PERLU BUKTI]` untuk penutupan port 53 dan hardening gateway |
+| **Containment** | Aktifkan UFW default deny; batasi port 22 dan 5432 ke subnet yang berwenang | Selesai | [`after membatasi open port.png`](../blueteam/evidence/after%20membatasi%20open%20port.png) |
+| **Eradication** | Hapus aturan `1883/tcp` yang tidak lagi digunakan; batasi DNS 53 ke localhost/subnet internal; nonaktifkan dnsmasq jika tidak diperlukan; batasi layanan manajemen MikroTik (FTP, Telnet, Winbox, SCCP) ke subnet manajemen | Sebagian | `[PERLU BUKTI]` untuk penghapusan `1883/tcp`, pembatasan DNS 53, dan hardening gateway |
 | **Recovery** | Scan ulang dari zona attacker; pastikan hanya port yang diizinkan yang terlihat | Sebagian | Baseline Nmap + uji SSH timeout; `[PERLU BUKTI]` untuk Nmap setelah UFW |
 
 ### 5.2 Web/API
@@ -322,12 +327,12 @@ Bagian ini merujuk pada **Tahap 5 Purple Team Loop (Verifikasi)**. Serangan yang
 
 | Skenario | Serangan Ulang | Hasil | Bukti |
 | ----- | ----- | ----- | ----- |
-| **Reconnaissance** | Nmap dari zona attacker setelah UFW | Port 5432 dan 1883 tidak terlihat; port 22 masih perlu diverifikasi ulang; port 53 masih menjadi temuan | [`Reconnaissance...png`](../redteam/evidence/Reconnaissance%20-%20Port%20dan%20Service%20Scanning_2.png) · [`after ufw enable.png`](../blueteam/evidence/after%20ufw%20enable.png) |
+| **Reconnaissance** | Nmap dari zona attacker setelah UFW | Port 5432 tidak terlihat; port 22 masih perlu diverifikasi ulang; port 53 perlu scan ulang | [`Reconnaissance...png`](../redteam/evidence/Reconnaissance%20-%20Port%20dan%20Service%20Scanning_2.png) · [`after ufw enable.png`](../blueteam/evidence/after%20ufw%20enable.png) |
 | **Credential Brute Force** | Ulangi percobaan login berulang setelah fail2ban/rate limit | Seluruh percobaan ditolak `401` | [`after fail2ban login website.png`](../blueteam/evidence/after%20fail2ban%20login%20website.png) |
 | **SQL Injection** | Ulangi payload SQLi setelah validasi input/prepared statement | `[PERLU BUKTI]` | `[PERLU BUKTI]` |
 | **DoS** | Ulangi SYN flood setelah rate limiting | `[PERLU BUKTI]` | `[PERLU BUKTI]` |
 
-**Catatan verifikasi:** untuk reconnaissance, bukti yang ada menunjukkan pembatasan port 5432/1883 sudah efektif dan SSH dari zona attacker mengalami timeout setelah UFW. Namun, scan ulang dengan Nmap setelah seluruh perubahan belum dilampirkan. Untuk brute force, bukti 401 menunjukkan fail2ban/rate limit bekerja, tetapi kredensial default masih ditampilkan di halaman login sehingga verifikasi belum menutup seluruh akar masalah.
+**Catatan verifikasi:** untuk reconnaissance, bukti yang ada menunjukkan pembatasan port 5432 sudah efektif dan SSH dari zona attacker mengalami timeout setelah UFW. Port 53 dan aturan `1883/tcp` masih perlu diverifikasi/dibersihkan. Scan ulang dengan Nmap setelah seluruh perubahan belum dilampirkan. Untuk brute force, bukti 401 menunjukkan fail2ban/rate limit bekerja, tetapi kredensial default masih ditampilkan di halaman login sehingga verifikasi belum menutup seluruh akar masalah.
 
 ---
 
@@ -336,7 +341,7 @@ Bagian ini merujuk pada **Tahap 5 Purple Team Loop (Verifikasi)**. Serangan yang
 ### 7.1 Yang Sudah Berhasil
 
 1. **Hardening baseline 13/13 kontrol** selesai dengan bukti before/after.
-2. **UFW** berhasil membatasi port 5432 dan 1883 dari zona attacker; port 22 dibatasi ke subnet manajemen/target.
+2. **UFW** berhasil membatasi port 5432 dari zona attacker; port 22 dibatasi ke subnet manajemen/target. Aturan `1883/tcp` masih perlu dibersihkan karena MQTT tidak lagi digunakan.
 3. **Fail2ban dan rate limiting** menolak percobaan login berulang (401).
 4. **Syslog-ng** mengirimkan log Target Node ke Security Onion.
 5. **HTTPS/TLS** aktif untuk domain `mush.home.arpa`.
@@ -347,7 +352,8 @@ Bagian ini merujuk pada **Tahap 5 Purple Team Loop (Verifikasi)**. Serangan yang
 | Gap | Dampak | Rekomendasi |
 | ----- | ----- | ----- |
 | Kredensial `operator/operator123` ditampilkan di halaman login | Attacker dapat login tanpa brute force | Hapus teks kredensial dari UI; rotasi password; terapkan kebijakan password kuat |
-| Port 53 dnsmasq terbuka | Information disclosure / attack surface tambahan | Nonaktifkan dnsmasq jika tidak dipakai; batasi ke subnet internal |
+| Port 53 dnsmasq terbuka | Information disclosure / attack surface tambahan | Batasi DNS 53 ke localhost/subnet internal; nonaktifkan dnsmasq jika tidak dipakai |
+| Aturan UFW `1883/tcp` (MQTT) masih ada | Port tidak terpakai tetap terbuka | Hapus aturan `1883/tcp`; verifikasi dengan `ufw status numbered` |
 | Layanan manajemen MikroTik (FTP, Telnet, Winbox, SCCP) terekspos | Risiko compromise gateway | Nonaktifkan FTP/Telnet; batasi Winbox/SCCP ke subnet manajemen; gunakan SSH/API dengan autentikasi kuat |
 | User database `mush` masih Superuser | Blast radius besar jika aplikasi disusupi | Buat role aplikasi least-privilege; pisahkan role migrasi dan runtime |
 | SQLi dan DoS belum diuji | Cakupan pengujian belum lengkap | Eksekusi sesuai `attack_plan.md`; lampirkan bukti request/response dan alert |
@@ -359,7 +365,8 @@ Bagian ini merujuk pada **Tahap 5 Purple Team Loop (Verifikasi)**. Serangan yang
 
 - Terapkan hardening baseline yang sama pada server produksi: SSH key-based auth, firewall whitelist, update rutin, fail2ban, dan logging terpusat.
 - Gunakan **secret management** untuk kredensial; jangan menampilkan atau menanam kredensial di frontend/repository.
-- Terapkan **MQTT authentication + TLS** pada port 1883/8883 dan validasi topic ACL.
+- Terapkan **DNS hardening**: batasi port 53 ke localhost/subnet internal, nonaktifkan open resolver, dan gunakan DNSSEC bila memungkinkan.
+- Terapkan **HTTPS/TLS hardening**: TLS 1.2/1.3, cipher suite kuat, HSTS, dan manajemen sertifikat yang valid.
 - Gunakan **prepared statement** dan validasi input pada seluruh endpoint API.
 - Terapkan **least privilege** pada user database aplikasi.
 - Tambahkan **WAF/rate limiting** di depan dashboard dan API.
@@ -401,4 +408,4 @@ Daftar lengkap 13 kontrol dan seluruh bukti before/after tersedia di [`../bluete
 
 ---
 
-**Catatan akhir:** draft ini sudah mengikuti struktur Incident Report pada Panduan PBL Minggu 14–15 (mengacu pada siklus NIST SP 800-61r2). Bagian yang bertanda `[PERLU BUKTI]` harus dilengkapi dengan screenshot/output asli sebelum dokumen dikonversi menjadi `incident_report.pdf`.
+**Catatan akhir:** draft ini sudah mengikuti struktur Incident Report pada Panduan PBL Minggu 14–15 (mengacu pada siklus NIST SP 800-61r2). Versi Word tersedia di [`incident_report_draft.docx`](incident_report_draft.docx); bagian yang bertanda `[PERLU BUKTI]` harus dilengkapi dengan screenshot/output asli sebelum dokumen difinalkan menjadi `incident_report.pdf`.

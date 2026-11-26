@@ -23,7 +23,7 @@ Target Node `192.168.15.2` (`target-kel15` / `target-mush`) | Monitoring Node `1
 | 7–8 | UTS | UTS praktikum dan UTS | — | 
 | 9 | Checkpoint Fase 1→2 | Checklist hardening awal, deklarasi tech stack, attack plan 3 skenario | [hardening_checklist.md](blueteam/hardening_checklist.md) · [tech_stack_declaration.md](presentation-minggu9/tech_stack_declaration.md) · [attack_plan.md](redteam/attack_plan.md) · [slides.pdf](presentation-minggu9/slides.pdf) | 
 | 10–11 | Uji coba Purple Team Loop | Eksekusi 3 skenario: serang, deteksi, analisis, respons, verifikasi | [bruteforce.png](redteam/evidence/bruteforce.png) · [Reconnaissance - Port dan Service Scanning_2.png](redteam/evidence/Reconnaissance%20-%20Port%20dan%20Service%20Scanning_2.png) · [folder evidence](redteam/evidence/) | 
-| 12–13 | Hardening akhir, pembuatan laporan, persiapan presentasi | Seluruh 13 kontrol hardening selesai dengan bukti before/after; draft incident report dan slide presentasi disusun | [hardening_checklist.md](blueteam/hardening_checklist.md) · [incident_report_draft.md](final/incident_report_draft.md) · [final/README.md](final/README.md) | 
+| 12–13 | Hardening akhir, pembuatan laporan, persiapan presentasi | Seluruh 13 kontrol hardening selesai dengan bukti before/after; draft incident report (Markdown + Word) dan slide presentasi disusun | [hardening_checklist.md](blueteam/hardening_checklist.md) · [incident_report_draft.md](final/incident_report_draft.md) · [incident_report_draft.docx](final/incident_report_draft.docx) · [final/README.md](final/README.md) | 
 
 ## Status Deliverable
 
@@ -35,7 +35,7 @@ Target Node `192.168.15.2` (`target-kel15` / `target-mush`) | Monitoring Node `1
 | Hardening checklist dan bukti | selesai — 13/13 kontrol | [hardening_checklist.md](blueteam/hardening_checklist.md) | 
 | Attack plan Fase 2 | selesai — 3 skenario | [attack_plan.md](redteam/attack_plan.md) | 
 | Purple team log | bukti sementara di evidence red team; log 5 tahap menyusul | [redteam/evidence/](redteam/evidence/) | 
-| Incident Report | draft tersedia; final setelah bukti SQLi/DoS lengkap | [incident_report_draft.md](final/incident_report_draft.md) | 
+| Incident Report | draft tersedia (Markdown + Word); final setelah bukti SQLi/DoS lengkap | [incident_report_draft.md](final/incident_report_draft.md) · [incident_report_draft.docx](final/incident_report_draft.docx) | 
 | Vulnerability Assessment Report | belum, disusun Minggu 12–13 | — | 
 
 ## Isi Repositori
@@ -45,6 +45,6 @@ Target Node `192.168.15.2` (`target-kel15` / `target-mush`) | Monitoring Node `1
 - [`docs/presentation-minggu9/`](presentation-minggu9/) — deklarasi tech stack dan slide
 - [`docs/blueteam/`](blueteam/) — checklist hardening dan bukti before/after
 - [`docs/redteam/`](redteam/) — attack plan dan bukti serangan
-- [`docs/final/`](final/) — draft incident report, laporan akhir, dan video demo
+- [`docs/final/`](final/) — draft incident report (Markdown + Word), aset diagram/template, laporan akhir, dan video demo
 
 **Catatan:** `docs/purple-team-log.md` belum dibuat; bukti sementara tersimpan di [`docs/redteam/evidence/`](redteam/evidence/).
