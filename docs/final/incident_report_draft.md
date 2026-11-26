@@ -378,7 +378,7 @@ Bagian ini merujuk pada **Tahap 5 Purple Team Loop (Verifikasi)**. Serangan yang
 
 | Artefak | Tautan |
 | ----- | ----- |
-| Topologi jaringan | [`../design/topology.png`](../design/topology.png) |
+| Topologi jaringan | [`../design/topology.png`](../design/topology.png) (desain Packet Tracer) · [`assets/diagram_topology_dns_https.png`](assets/diagram_topology_dns_https.png) (logis DNS/HTTPS) |
 | IP Plan | [`../design/ip_plan.md`](../design/ip_plan.md) |
 | Deklarasi Tech Stack | [`../presentation-minggu9/tech_stack_declaration.md`](../presentation-minggu9/tech_stack_declaration.md) |
 | Slide Minggu 9 | [`../presentation-minggu9/slides.pdf`](../presentation-minggu9/slides.pdf) |
@@ -408,4 +408,4 @@ Daftar lengkap 13 kontrol dan seluruh bukti before/after tersedia di [`../bluete
 
 ---
 
-**Catatan akhir:** draft ini sudah mengikuti struktur Incident Report pada Panduan PBL Minggu 14–15 (mengacu pada siklus NIST SP 800-61r2). Versi Word tersedia di [`incident_report_draft.docx`](incident_report_draft.docx); bagian yang bertanda `[PERLU BUKTI]` harus dilengkapi dengan screenshot/output asli sebelum dokumen difinalkan menjadi `incident_report.pdf`.
+**Catatan akhir:** draft ini mengikuti struktur Panduan PBL Minggu 14–15 (NIST SP 800-61r2). Versi Word: [`incident_report_draft.docx`](incident_report_draft.docx). Lengkapi bagian `[PERLU BUKTI]` dengan bukti asli sebelum finalisasi.
